@@ -29,6 +29,7 @@ def run(args: List[str], cwd: Union[str, Path, None] = None) -> int:
         description='runs a task specified in your pyproject.toml under [tool.taskipy.tasks]',
     )
     parser.add_argument('-l', '--list', help='show list of available tasks', action='store_true')
+    parser.add_argument('--json', help='output list as JSON', action='store_true')
     parser.add_argument('name', help='name of the task', nargs='?')
     parser.add_argument('args', nargs=argparse.REMAINDER, help='arguments to pass to the task')
     parsed_args = parser.parse_args(args=args)
@@ -38,7 +39,7 @@ def run(args: List[str], cwd: Union[str, Path, None] = None) -> int:
         runner = TaskRunner(cwd)
 
         if parsed_args.list:
-            runner.list()
+            runner.list(output_json=parsed_args.json)
             return 0
 
         if parsed_args.name is None:

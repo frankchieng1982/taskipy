@@ -1,3 +1,4 @@
+import json
 import os
 import platform
 import random
@@ -250,6 +251,60 @@ class ListTasksTestCase(TaskipyTestCase):
 
         self.assertTerminalTextEqual('no tasks found. add a [tool.taskipy.tasks] section to your pyproject.toml', stdout.strip())
         self.assertEqual(exit_code, 127)
+
+    def test_running_task_list_with_json(self):
+        cwd = self.create_test_dir_from_fixture('project_with_tasks_to_list')
+        exit_code, stdout, _ = self.run_task('--list', ['--json'], cwd=cwd)
+
+        self.assertEqual(exit_code, 0)
+        tasks = json.loads(stdout.strip())
+        self.assertEqual(len(tasks), 3)
+
+        tasks_by_name = {task['name']: task for task in tasks}
+        self.assertIn('one', tasks_by_name)
+        self.assertIn('two', tasks_by_name)
+        self.assertIn('three', tasks_by_name)
+
+        self.assertEqual(tasks_by_name['one']['command'], 'echo first task')
+        self.assertEqual(tasks_by_name['one']['help'], '')
+        self.assertFalse(tasks_by_name['one']['has_pre_hook'])
+        self.assertFalse(tasks_by_name['one']['has_post_hook'])
+
+    def test_running_task_list_with_json_and_description(self):
+        py_project_toml = '''
+            [tool.taskipy.tasks]
+            print_age = { cmd = "echo age is 29", help = "prints the age" }
+        '''
+        cwd = self.create_test_dir_with_py_project_toml(py_project_toml)
+        exit_code, stdout, _ = self.run_task('--list', ['--json'], cwd=cwd)
+
+        self.assertEqual(exit_code, 0)
+        tasks = json.loads(stdout.strip())
+        self.assertEqual(len(tasks), 1)
+        self.assertEqual(tasks[0]['name'], 'print_age')
+        self.assertEqual(tasks[0]['command'], 'echo age is 29')
+        self.assertEqual(tasks[0]['help'], 'prints the age')
+        self.assertFalse(tasks[0]['has_pre_hook'])
+        self.assertFalse(tasks[0]['has_post_hook'])
+
+    def test_running_task_list_with_json_and_pre_post_hooks(self):
+        cwd = self.create_test_dir_from_fixture('project_with_pre_post_task_hooks')
+        exit_code, stdout, _ = self.run_task('--list', ['--json'], cwd=cwd)
+
+        self.assertEqual(exit_code, 0)
+        tasks = json.loads(stdout.strip())
+        tasks_by_name = {task['name']: task for task in tasks}
+
+        self.assertIn('hello', tasks_by_name)
+        self.assertIn('pre_hello', tasks_by_name)
+        self.assertIn('post_hello', tasks_by_name)
+
+        self.assertTrue(tasks_by_name['hello']['has_pre_hook'])
+        self.assertTrue(tasks_by_name['hello']['has_post_hook'])
+
+        self.assertEqual(tasks_by_name['pre_hello']['command'], "echo 'pre_task'")
+        self.assertFalse(tasks_by_name['pre_hello']['has_pre_hook'])
+        self.assertFalse(tasks_by_name['pre_hello']['has_post_hook'])
 
 
 class TaskDescriptionTestCase(TaskipyTestCase):
