@@ -1,3 +1,4 @@
+import json
 import sys
 import platform
 import signal
@@ -27,10 +28,26 @@ class TaskRunner:
         self.__project = PyProject(cwd_as_path)
         self.__working_dir = self.__get_working_dir() or cwd_as_path
 
-    def list(self):
+    def list(self, output_json: bool = False):
         """lists tasks to stdout"""
-        formatter = TasksListFormatter(self.__project.tasks.values())
-        formatter.print()
+        if output_json:
+            self.__list_json()
+        else:
+            formatter = TasksListFormatter(self.__project.tasks.values())
+            formatter.print()
+
+    def __list_json(self):
+        tasks = self.__project.tasks
+        result = []
+        for task_name, task in tasks.items():
+            result.append({
+                'name': task_name,
+                'command': task.command,
+                'help': task.description,
+                'has_pre_hook': f'pre_{task_name}' in tasks,
+                'has_post_hook': f'post_{task_name}' in tasks,
+            })
+        print(json.dumps(result))
 
     def run(self, task_name: str, args: List[str]) -> int:
         pre_command, command, post_command = self.__get_formatted_commands(task_name)
